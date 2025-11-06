@@ -1,393 +1,346 @@
 /**
- * MusicCore Frontend Application
- * Professional music search and playback interface.
+ * MusicCore - Frontend Application
+ * Spotify-style music search and playback interface
  */
 
-// DOM Elements.
-const songInput = document.getElementById('songInput');
-const artistInput = document.getElementById('artistInput');
-const searchBtn = document.getElementById('searchBtn');
-const loadingIndicator = document.getElementById('loadingIndicator');
-const searchResults = document.getElementById('searchResults');
-const resultsList = document.getElementById('resultsList');
-const resultsCount = document.getElementById('resultsCount');
-const emptyState = document.getElementById('emptyState');
-
-// Player Elements.
-const playerBar = document.getElementById('playerBar');
-const playerAlbumArt = document.getElementById('playerAlbumArt');
-const playerTrackName = document.getElementById('playerTrackName');
-const playerTrackArtist = document.getElementById('playerTrackArtist');
-const playPauseBtn = document.getElementById('playPauseBtn');
-const progressBar = document.getElementById('progressBar');
-const currentTime = document.getElementById('currentTime');
-const duration = document.getElementById('duration');
-const volumeBar = document.getElementById('volumeBar');
-const closePlayer = document.getElementById('closePlayer');
-const audioPlayer = document.getElementById('audioPlayer');
-
-// Application state.
+// ============================================
+// State Management
+// ============================================
 let currentTrack = null;
 let isPlaying = false;
+let audioPlayer = null;
 
-/**
- * Initializes the application.
- */
-function init() {
-    // Event listeners.
+// Accent colors for card labels
+const ACCENT_COLORS = ['yellow', 'blue', 'pink', 'purple', 'orange', 'teal'];
+
+// ============================================
+// DOM Elements
+// ============================================
+const searchInput = document.getElementById('searchInput');
+const searchBtn = document.getElementById('searchBtn');
+const loadingIndicator = document.getElementById('loadingIndicator');
+const resultsContainer = document.getElementById('resultsContainer');
+const resultsGrid = document.getElementById('resultsGrid');
+const resultsCount = document.getElementById('resultsCount');
+const emptyState = document.getElementById('emptyState');
+const playerBar = document.getElementById('playerBar');
+const playPauseBtn = document.getElementById('playPauseBtn');
+const progressBar = document.getElementById('progressBar');
+const progressFill = document.getElementById('progressFill');
+const currentTimeDisplay = document.getElementById('currentTime');
+const durationDisplay = document.getElementById('duration');
+const volumeBar = document.getElementById('volumeBar');
+const volumeFill = document.getElementById('volumeFill');
+const playerAlbumArt = document.getElementById('playerAlbumArt');
+const playerTrackName = document.getElementById('playerTrackName');
+const playerArtistName = document.getElementById('playerArtistName');
+
+// ============================================
+// Initialization
+// ============================================
+document.addEventListener('DOMContentLoaded', () => {
+    audioPlayer = document.getElementById('audioPlayer');
+    
+    // Event Listeners
     searchBtn.addEventListener('click', handleSearch);
-    songInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') handleSearch();
-    });
-    artistInput.addEventListener('keypress', (e) => {
+    searchInput.addEventListener('keypress', (e) => {
         if (e.key === 'Enter') handleSearch();
     });
     
-    closePlayer.addEventListener('click', closePlayerBar);
     playPauseBtn.addEventListener('click', togglePlayPause);
-    progressBar.addEventListener('input', handleProgressChange);
-    volumeBar.addEventListener('input', handleVolumeChange);
+    progressBar.addEventListener('click', handleProgressClick);
+    volumeBar.addEventListener('click', handleVolumeClick);
     
-    // Audio player events.
+    // Audio player events
     audioPlayer.addEventListener('timeupdate', updateProgress);
     audioPlayer.addEventListener('loadedmetadata', updateDuration);
     audioPlayer.addEventListener('ended', handleTrackEnd);
     audioPlayer.addEventListener('error', handleAudioError);
-    audioPlayer.addEventListener('play', () => {
-        isPlaying = true;
-        updatePlayPauseIcon();
-    });
-    audioPlayer.addEventListener('pause', () => {
-        isPlaying = false;
-        updatePlayPauseIcon();
-    });
-    
-    // Set initial volume.
-    audioPlayer.volume = volumeBar.value / 100;
-    
-    // Show empty state initially.
-    showEmptyState();
-}
+});
 
-/**
- * Handles search button click.
- */
+// ============================================
+// Search Functionality
+// ============================================
 async function handleSearch() {
-    const song = songInput.value.trim();
-    const artist = artistInput.value.trim();
+    const query = searchInput.value.trim();
     
-    if (!song) {
-        showNotification('请输入歌曲名称', 'warning');
-        songInput.focus();
+    if (!query) {
+        alert('Please enter a song name or artist');
         return;
     }
     
-    // Build search query.
-    let query = song;
-    if (artist) {
-        query += ` artist:${artist}`;
-    }
-    
-    // Show loading state.
     showLoading();
-    hideResults();
     hideEmptyState();
+    hideResults();
     
     try {
-        const response = await fetch(`/api/search?q=${encodeURIComponent(query)}&type=track&limit=20`);
-        
-        if (!response.ok) {
-            throw new Error('搜索失败，请稍后重试');
-        }
-        
+        const response = await fetch(`/api/search?q=${encodeURIComponent(query)}&type=track&limit=30`);
         const data = await response.json();
+        
+        hideLoading();
         
         if (data.success && data.results.tracks && data.results.tracks.items.length > 0) {
             displayResults(data.results.tracks.items);
         } else {
-            showNotification('未找到相关歌曲，请尝试其他关键词', 'info');
-            hideLoading();
             showEmptyState();
         }
     } catch (error) {
-        console.error('Search error:', error);
-        showNotification('搜索出错：' + error.message, 'error');
         hideLoading();
-        showEmptyState();
+        console.error('Search error:', error);
+        alert('Failed to search. Please try again.');
     }
 }
 
-/**
- * Displays search results.
- */
 function displayResults(tracks) {
-    hideLoading();
-    hideEmptyState();
-    
-    resultsList.innerHTML = '';
-    
-    // Update results count.
-    resultsCount.textContent = `找到 ${tracks.length} 首歌曲`;
+    resultsGrid.innerHTML = '';
+    resultsCount.textContent = `${tracks.length} results`;
     
     tracks.forEach((track, index) => {
-        const resultCard = createResultCard(track);
-        
-        // Add stagger animation delay.
-        resultCard.style.animationDelay = `${index * 30}ms`;
-        
-        resultsList.appendChild(resultCard);
+        const card = createTrackCard(track, index);
+        resultsGrid.appendChild(card);
     });
     
-    searchResults.classList.remove('hidden');
+    showResults();
 }
 
-/**
- * Creates a result card element.
- * Uses DOM API instead of innerHTML to prevent XSS vulnerabilities.
- */
-function createResultCard(track) {
-    // Card container.
+function createTrackCard(track, index) {
     const card = document.createElement('div');
-    card.className = 'result-card';
-    card.onclick = () => playTrack(track);
+    card.className = 'track-card';
     
-    // Album art wrapper.
-    const artWrapper = document.createElement('div');
-    artWrapper.className = 'result-card-art-wrapper';
+    // Get album art URL (sanitized)
+    const albumArt = track.album.images[0]?.url || 'https://via.placeholder.com/300?text=No+Image';
     
-    // Album art image.
+    // Get artist names
+    const artists = track.artists.map(artist => artist.name).join(', ');
+    
+    // Assign accent color cycling through options
+    const accentColor = ACCENT_COLORS[index % ACCENT_COLORS.length];
+    
+    // Create elements using DOM API (prevents XSS)
+    const imageContainer = document.createElement('div');
+    imageContainer.className = 'track-card-image-container';
+    
+    // Spotify badge
+    const spotifyBadge = document.createElement('div');
+    spotifyBadge.className = 'spotify-badge';
+    spotifyBadge.innerHTML = `
+        <svg viewBox="0 0 24 24" fill="white">
+            <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
+        </svg>
+    `;
+    
+    // Album image (secure: using property assignment)
     const img = document.createElement('img');
-    img.className = 'result-card-art';
-    img.src = track.album.images[0]?.url || 'https://via.placeholder.com/300';
-    img.alt = track.name;
-    img.loading = 'lazy';
+    img.src = albumArt; // Safe: property assignment, not innerHTML.
+    img.alt = track.name; // Safe: property assignment.
+    img.className = 'track-card-image';
     
-    // Play button overlay.
+    // Play button overlay
     const playButton = document.createElement('div');
-    playButton.className = 'result-card-play';
+    playButton.className = 'play-button-overlay';
     
-    const playIcon = document.createElement('div');
-    playIcon.className = 'icon-play';
-    playButton.appendChild(playIcon);
+    imageContainer.appendChild(spotifyBadge);
+    imageContainer.appendChild(img);
+    imageContainer.appendChild(playButton);
     
-    artWrapper.appendChild(img);
+    // Track label with accent color
+    const label = document.createElement('div');
+    label.className = `track-card-label label-${accentColor}`;
+    label.textContent = track.name; // Safe: textContent auto-escapes.
     
-    // Only add play button if preview is available.
-    if (track.preview_url) {
-        artWrapper.appendChild(playButton);
-    }
-    
-    // Card info.
+    // Track info
     const info = document.createElement('div');
-    info.className = 'result-card-info';
+    info.className = 'track-card-info';
     
-    // Track name.
-    const name = document.createElement('div');
-    name.className = 'result-card-name';
-    name.textContent = track.name;
-    name.title = track.name;
+    const artistsDiv = document.createElement('div');
+    artistsDiv.className = 'track-card-artists';
+    artistsDiv.textContent = artists; // Safe: textContent auto-escapes.
     
-    // Artist names.
-    const artist = document.createElement('div');
-    artist.className = 'result-card-artist';
-    artist.textContent = track.artists.map(a => a.name).join(', ');
-    artist.title = track.artists.map(a => a.name).join(', ');
+    info.appendChild(artistsDiv);
     
-    info.appendChild(name);
-    info.appendChild(artist);
-    
-    // Assemble card.
-    card.appendChild(artWrapper);
+    // Assemble card
+    card.appendChild(imageContainer);
+    card.appendChild(label);
     card.appendChild(info);
+    
+    // Add click handler to play track
+    card.addEventListener('click', () => {
+        if (track.preview_url) {
+            playTrack(track);
+        } else {
+            alert('Preview not available for this track. Try opening in Spotify.');
+            openInSpotify(track);
+        }
+    });
     
     return card;
 }
 
-/**
- * Plays the selected track.
- * Uses textContent to safely set user-controlled data.
- */
+// ============================================
+// Playback Controls
+// ============================================
 function playTrack(track) {
-    if (!track.preview_url) {
-        showNotification('该歌曲暂无预览音频\n\nSpotify API 限制：部分歌曲不提供预览', 'warning');
-        return;
-    }
-    
     currentTrack = track;
     
-    // Update player UI using safe DOM properties.
+    // Update player UI
     playerAlbumArt.src = track.album.images[0]?.url || 'https://via.placeholder.com/56';
-    playerAlbumArt.alt = track.name;
     playerTrackName.textContent = track.name;
-    playerTrackName.title = track.name;
-    playerTrackArtist.textContent = track.artists.map(a => a.name).join(', ');
-    playerTrackArtist.title = track.artists.map(a => a.name).join(', ');
+    playerArtistName.textContent = track.artists.map(a => a.name).join(', ');
     
-    // Load and play audio.
+    // Load and play audio
     audioPlayer.src = track.preview_url;
     audioPlayer.load();
-    audioPlayer.play();
     
-    // Show player bar.
-    playerBar.classList.remove('hidden');
+    audioPlayer.play()
+        .then(() => {
+            isPlaying = true;
+            updatePlayPauseButton();
+            showPlayer();
+        })
+        .catch(error => {
+            console.error('Playback error:', error);
+            alert('Failed to play audio. Try opening in Spotify.');
+        });
 }
 
-/**
- * Toggles play/pause state.
- */
 function togglePlayPause() {
-    if (!currentTrack) return;
+    if (!audioPlayer.src) return;
     
     if (isPlaying) {
         audioPlayer.pause();
+        isPlaying = false;
     } else {
         audioPlayer.play();
+        isPlaying = true;
     }
-}
-
-/**
- * Updates play/pause button icon.
- */
-function updatePlayPauseIcon() {
-    const iconContainer = playPauseBtn.querySelector('div');
     
-    if (iconContainer) {
-        iconContainer.className = isPlaying ? 'icon-pause' : 'icon-play';
+    updatePlayPauseButton();
+}
+
+function updatePlayPauseButton() {
+    if (isPlaying) {
+        playPauseBtn.classList.add('playing');
+    } else {
+        playPauseBtn.classList.remove('playing');
     }
 }
 
-/**
- * Handles progress bar change.
- */
-function handleProgressChange() {
-    if (audioPlayer.duration) {
-        const time = (progressBar.value / 100) * audioPlayer.duration;
-        audioPlayer.currentTime = time;
-    }
-}
-
-/**
- * Handles volume bar change.
- */
-function handleVolumeChange() {
-    audioPlayer.volume = volumeBar.value / 100;
-}
-
-/**
- * Updates progress bar and current time display.
- */
 function updateProgress() {
-    if (audioPlayer.duration) {
-        const progress = (audioPlayer.currentTime / audioPlayer.duration) * 100;
-        progressBar.value = progress;
-        progressBar.style.setProperty('--progress', `${progress}%`);
-        currentTime.textContent = formatTime(audioPlayer.currentTime);
-    }
+    if (!audioPlayer.duration) return;
+    
+    const progress = (audioPlayer.currentTime / audioPlayer.duration) * 100;
+    progressFill.style.width = `${progress}%`;
+    
+    currentTimeDisplay.textContent = formatTime(audioPlayer.currentTime);
 }
 
-/**
- * Updates duration display.
- */
 function updateDuration() {
-    if (audioPlayer.duration) {
-        duration.textContent = formatTime(audioPlayer.duration);
-    }
+    durationDisplay.textContent = formatTime(audioPlayer.duration);
 }
 
-/**
- * Handles track end.
- */
+function handleProgressClick(e) {
+    if (!audioPlayer.duration) return;
+    
+    const rect = progressBar.getBoundingClientRect();
+    const percent = (e.clientX - rect.left) / rect.width;
+    const newTime = percent * audioPlayer.duration;
+    
+    audioPlayer.currentTime = newTime;
+}
+
+function handleVolumeClick(e) {
+    const rect = volumeBar.getBoundingClientRect();
+    const percent = (e.clientX - rect.left) / rect.width;
+    
+    audioPlayer.volume = Math.max(0, Math.min(1, percent));
+    volumeFill.style.width = `${percent * 100}%`;
+}
+
 function handleTrackEnd() {
     isPlaying = false;
-    updatePlayPauseIcon();
-    progressBar.value = 0;
-    progressBar.style.setProperty('--progress', '0%');
-    currentTime.textContent = '0:00';
+    updatePlayPauseButton();
+    audioPlayer.currentTime = 0;
+    updateProgress();
 }
 
-/**
- * Handles audio loading errors.
- */
-function handleAudioError() {
-    console.error('Audio playback error');
-    showNotification('音频加载失败，请尝试其他歌曲', 'error');
+function handleAudioError(e) {
+    console.error('Audio error:', e);
+    alert('Audio playback error. The track may not be available.');
     isPlaying = false;
-    updatePlayPauseIcon();
+    updatePlayPauseButton();
 }
 
-/**
- * Closes the player bar.
- */
-function closePlayerBar() {
-    audioPlayer.pause();
-    audioPlayer.src = '';
-    playerBar.classList.add('hidden');
-    isPlaying = false;
-    currentTrack = null;
-    progressBar.value = 0;
-    progressBar.style.setProperty('--progress', '0%');
+// ============================================
+// Spotify Integration
+// ============================================
+function openInSpotify(track) {
+    if (track.external_urls && track.external_urls.spotify) {
+        window.open(track.external_urls.spotify, '_blank', 'noopener,noreferrer');
+    }
 }
 
-/**
- * Shows loading indicator.
- */
+// ============================================
+// UI State Management
+// ============================================
 function showLoading() {
-    loadingIndicator.classList.remove('hidden');
+    loadingIndicator.classList.add('active');
 }
 
-/**
- * Hides loading indicator.
- */
 function hideLoading() {
-    loadingIndicator.classList.add('hidden');
+    loadingIndicator.classList.remove('active');
 }
 
-/**
- * Shows search results.
- */
 function showResults() {
-    searchResults.classList.remove('hidden');
+    resultsContainer.style.display = 'block';
 }
 
-/**
- * Hides search results.
- */
 function hideResults() {
-    searchResults.classList.add('hidden');
+    resultsContainer.style.display = 'none';
 }
 
-/**
- * Shows empty state.
- */
 function showEmptyState() {
-    emptyState.classList.remove('hidden');
+    emptyState.classList.add('active');
 }
 
-/**
- * Hides empty state.
- */
 function hideEmptyState() {
-    emptyState.classList.add('hidden');
+    emptyState.classList.remove('active');
 }
 
-/**
- * Shows notification message.
- */
-function showNotification(message, type = 'info') {
-    // Simple alert for now - can be enhanced with custom toast later.
-    alert(message);
+function showPlayer() {
+    playerBar.classList.add('active');
 }
 
-/**
- * Formats time in seconds to MM:SS format.
- */
+function hidePlayer() {
+    playerBar.classList.remove('active');
+}
+
+// ============================================
+// Utility Functions
+// ============================================
 function formatTime(seconds) {
-    if (isNaN(seconds)) return '0:00';
+    if (isNaN(seconds) || !isFinite(seconds)) {
+        return '0:00';
+    }
     
     const mins = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
     return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
-// Initialize on page load.
-document.addEventListener('DOMContentLoaded', init);
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// ============================================
+// Keyboard Shortcuts
+// ============================================
+document.addEventListener('keydown', (e) => {
+    // Space bar to play/pause
+    if (e.code === 'Space' && currentTrack && document.activeElement.tagName !== 'INPUT') {
+        e.preventDefault();
+        togglePlayPause();
+    }
+});
+

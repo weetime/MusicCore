@@ -1,7 +1,7 @@
 {
   "name": "musiccore",
-  "version": "1.4.0",
-  "description": "A full-stack music search and playback service with professional modern UI, powered by Spotify Web API",
+  "version": "2.0.0",
+  "description": "A full-stack music search and playback service with Spotify-style UI and industry-standard API compliance",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

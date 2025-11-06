@@ -3,130 +3,110 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MusicCore - 音乐搜索与播放</title>
+    <title>MusicCore - Powered by Spotify</title>
+    <meta name="description" content="Discover and play music powered by Spotify Web API">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <!-- Main App Container -->
-    <div class="app">
-        <!-- Header with Search -->
-        <header class="app-header">
-            <div class="header-content">
-                <!-- Brand -->
-                <div class="brand">
-                    <div class="brand-icon"></div>
-                    <h1 class="brand-name">MusicCore</h1>
-                </div>
-                
-                <!-- Search Bar -->
-                <div class="search-bar">
-                    <div class="search-input-wrapper">
-                        <div class="icon-search"></div>
-                        <input 
-                            type="text" 
-                            id="songInput" 
-                            class="search-input" 
-                            placeholder="搜索歌曲..."
-                            autocomplete="off"
-                        >
-                    </div>
-                    <input 
-                        type="text" 
-                        id="artistInput" 
-                        class="artist-input" 
-                        placeholder="歌手 (可选)"
-                        autocomplete="off"
-                    >
-                    <button id="searchBtn" class="btn-search">搜索</button>
-                </div>
-            </div>
-        </header>
-
-        <!-- Main Content -->
-        <main class="app-main">
-            <!-- Loading State -->
-            <div id="loadingIndicator" class="loading-state hidden">
-                <div class="loading-spinner"></div>
-                <p class="loading-text">搜索中...</p>
-            </div>
-
-            <!-- Search Results -->
-            <div id="searchResults" class="search-results hidden">
-                <div class="results-header">
-                    <h2 class="results-title">搜索结果</h2>
-                    <p class="results-count" id="resultsCount"></p>
-                </div>
-                <div id="resultsList" class="results-grid"></div>
-            </div>
-
-            <!-- Empty State -->
-            <div id="emptyState" class="empty-state">
-                <div class="empty-icon"></div>
-                <h3 class="empty-title">发现你喜爱的音乐</h3>
-                <p class="empty-text">搜索歌曲名称或艺人，开始探索音乐世界</p>
-            </div>
-        </main>
-
-        <!-- Bottom Player Bar -->
-        <div id="playerBar" class="player-bar hidden">
-            <!-- Progress Bar (Full Width at Top) -->
-            <div class="player-progress-wrapper">
+    <!-- Header Section -->
+    <header class="header">
+        <div class="header-content">
+            <h1 class="app-title">MusicCore</h1>
+            <p class="app-subtitle">Discover and play music powered by Spotify</p>
+            
+            <!-- Search Box -->
+            <div class="search-box">
+                <div class="search-icon"></div>
                 <input 
-                    type="range" 
-                    id="progressBar" 
-                    class="player-progress" 
-                    min="0" 
-                    max="100" 
-                    value="0"
+                    type="text" 
+                    id="searchInput" 
+                    class="search-input" 
+                    placeholder="What do you want to listen to?"
+                    autocomplete="off"
                 >
+                <button id="searchBtn" class="search-btn">Search</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main>
+        <!-- Loading State -->
+        <div id="loadingIndicator" class="loading">
+            <div class="spinner"></div>
+            <p>Searching...</p>
+        </div>
+
+        <!-- Results Container -->
+        <div id="resultsContainer" class="results-container" style="display: none;">
+            <div class="results-header">
+                <h2 class="results-title">Search Results</h2>
+                <p class="results-count" id="resultsCount"></p>
+            </div>
+            <div id="resultsGrid" class="results-grid"></div>
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="empty-state">
+            <div class="empty-state-icon">🎵</div>
+            <p class="empty-state-text">Search for your favorite songs and artists</p>
+        </div>
+    </main>
+
+    <!-- Player Bar (Fixed Bottom) -->
+    <div id="playerBar" class="player-bar">
+        <div class="player-content">
+            <!-- Track Info -->
+            <div class="player-track-info">
+                <img id="playerAlbumArt" src="" alt="Album Art" class="player-album-art">
+                <div class="player-text-info">
+                    <div id="playerTrackName" class="player-track-name"></div>
+                    <div id="playerArtistName" class="player-track-artist"></div>
+                </div>
             </div>
 
-            <!-- Player Content -->
-            <div class="player-content">
-                <!-- Left: Track Info -->
-                <div class="player-track-info">
-                    <img id="playerAlbumArt" src="" alt="" class="player-album-art">
-                    <div class="player-track-text">
-                        <div id="playerTrackName" class="player-track-name">歌曲名称</div>
-                        <div id="playerTrackArtist" class="player-track-artist">艺人</div>
-                    </div>
-                </div>
-
-                <!-- Center: Controls -->
-                <div class="player-controls">
-                    <button id="playPauseBtn" class="btn-play-pause">
-                        <div class="icon-play"></div>
+            <!-- Playback Controls -->
+            <div class="player-controls">
+                <div class="player-buttons">
+                    <button id="playPauseBtn" class="play-pause-btn" aria-label="Play/Pause">
                     </button>
-                    <div class="player-time">
-                        <span id="currentTime" class="time-current">0:00</span>
-                        <span class="time-separator">/</span>
-                        <span id="duration" class="time-duration">0:00</span>
-                    </div>
                 </div>
-
-                <!-- Right: Volume & Close -->
-                <div class="player-right">
-                    <div class="volume-control">
-                        <div class="icon-volume"></div>
-                        <input 
-                            type="range" 
-                            id="volumeBar" 
-                            class="volume-slider" 
-                            min="0" 
-                            max="100" 
-                            value="70"
-                        >
+                <div class="progress-container">
+                    <span id="currentTime" class="progress-time">0:00</span>
+                    <div id="progressBar" class="progress-bar">
+                        <div id="progressFill" class="progress-fill"></div>
                     </div>
-                    <button id="closePlayer" class="btn-close-player">
-                        <div class="icon-close"></div>
-                    </button>
+                    <span id="duration" class="progress-time">0:00</span>
+                </div>
+            </div>
+
+            <!-- Volume Control -->
+            <div class="player-volume">
+                <div class="volume-icon">🔊</div>
+                <div id="volumeBar" class="volume-bar">
+                    <div id="volumeFill" class="volume-fill" style="width: 70%;"></div>
                 </div>
             </div>
         </div>
-
-        <!-- Audio Element -->
-        <audio id="audioPlayer" preload="metadata"></audio>
     </div>
+
+    <!-- Spotify Branding Footer -->
+    <footer class="spotify-branding">
+        <div class="powered-by">
+            <span>Powered by</span>
+            <svg class="spotify-logo" viewBox="0 0 24 24" fill="#1DB954">
+                <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
+            </svg>
+            <a href="https://www.spotify.com" target="_blank" rel="noopener noreferrer" class="spotify-link">Spotify</a>
+        </div>
+        <p class="branding-disclaimer">
+            This application uses the Spotify Web API to search and play 30-second previews. 
+            MusicCore is not affiliated with Spotify. All music content is owned by Spotify and respective rights holders.
+        </p>
+    </footer>
+
+    <!-- Audio Element -->
+    <audio id="audioPlayer" preload="metadata"></audio>
 
     <script src="app.js"></script>
 </body>
